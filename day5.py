@@ -4,51 +4,37 @@ import fileinput
 from collections import deque
 
 def bksp(state):
-    if len(state) == 1:
-        return [0]
-    new_state = state[:]
-    new_state.pop()
-    return new_state
-
-def value(state):
-    return sum(x * 10**i for i, x in enumerate(reversed(state)))
+    return state // 10
 
 def my_oct(state):
-    new_state = [int(x) for x in oct(value(state))[2:]]
-    if len(new_state) > 4:
-        return state[:]
+    new_state_str = oct(state)[2:]
+    if len(new_state_str) > 4:
+        return state
     else:
-        return new_state
+        return int(new_state_str)
 
 def transform(a, b):
+    chr_a = str(a)
     def f(state):
-        new_state = [b if si == a else si for si in state]
-        return new_state
+        t = [b if x == chr_a else int(x) for x in str(state)]
+        return sum(x * 10**i for i, x in enumerate(reversed(t)))
     return f
 
 def multiply(val):
     def f(state):
-        new_state = [int(x) for x in str(val * value(state))]
-        if len(new_state) > 4:
-            return state[:]
-        return new_state
+        new = val * state
+        return new if new < 10_000 else state
     return f
 
 def divide(val):
     def f(state):
-        return [int(x) for x in str(value(state) // val)]
+        return state // val
     return f
 
 def my_append(val):
     def f(state):
-        if len(state) == 1 and state[0] == 0:
-            return [val]
-        elif len(state) == 4:
-            return state[:]
-        else:
-            new_state = state[:]
-            new_state.append(val)
-            return new_state
+        new = state * 10 + val
+        return new if new < 10_000 else state
     return f
     
 def do_dfs(func_tuples, total_steps):
@@ -56,8 +42,8 @@ def do_dfs(func_tuples, total_steps):
     path = []
 
     def dfs(state, steps_remaining):
-        if (v := value(state)) not in ret:
-            ret[v] = path[:]
+        if state not in ret:
+            ret[state] = path[:]
 
         if steps_remaining == 0:
             return
@@ -67,7 +53,7 @@ def do_dfs(func_tuples, total_steps):
             dfs(f(state), steps_remaining - 1)
             path.pop()
 
-    dfs([0], total_steps)
+    dfs(0, total_steps)
 
     return ret
 
@@ -75,28 +61,25 @@ def dfs_part2(func_tuples):
     seen = set()
 
     q = deque([])
-    q.append([0])
+    q.append(0)
+    seen.add(0)
 
     while q:
         state = q.popleft()
-        if (v := value(state)) in seen:
-            continue
-        seen.add(v)
 
         for c, f in func_tuples:
-            new_state = f(state)
-            v = value(new_state)
-            if v in seen: continue
-            q.append(new_state)
+            new = f(state)
+            if new in seen: continue
+            q.append(new)
+            seen.add(new)
 
     return seen
 
-if __name__=="__main__":
-
+def get_func_tuples(commands):
     func_tuples = []
 
-    commands = next(fileinput.input())
-    for command in commands.strip().split():
+    print(commands)
+    for command in commands:
         command = command[1:-1]
 
         if command == "bksp":
@@ -114,12 +97,21 @@ if __name__=="__main__":
             func_tuples.append((command, divide(arg)))
         else:
             func_tuples.append((command, my_append(int(command))))
+    
+    return func_tuples
 
-    part1 = do_dfs(func_tuples, 3)
-    # for i, j in part1.items():
-    #     print(i, j)
+def part1(func_tuples):
+    ret = do_dfs(func_tuples, 3)
+    return sum(ret.keys())
 
-    print(sum(part1.keys()))
+def part2(func_tuples):
+    seen = dfs_part2(func_tuples)
+    return sum(seen)
 
-    part2 = dfs_part2(func_tuples)
-    print(sum(part2))
+if __name__=="__main__":
+
+    commands = next(fileinput.input()).strip().split()
+    func_tuples = get_func_tuples(commands)
+
+    print(part1(func_tuples))
+    print(part2(func_tuples))
